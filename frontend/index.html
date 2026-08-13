@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>抽卡游戏</title>
+
+    <!-- ========== 缓存破坏脚本（立即生效，无需等待） ========== -->
+    <script>
+      (function() {
+        // 每次大版本更新时，修改这个数字
+        var VERSION = '3'; 
+        // 先从 sessionStorage 读取之前记录的版本
+        var stored = sessionStorage.getItem('APP_VERSION');
+        if (stored !== VERSION) {
+          // 版本不匹配，强制刷新并从服务器重新加载
+          sessionStorage.setItem('APP_VERSION', VERSION);
+          // 使用 location.reload(true) 强制绕过缓存
+          window.location.reload(true);
+          return;
+        }
+        // 如果 URL 中有 ?v=xxx，将其移除（保持地址栏干净）
+        if (window.location.search.indexOf('v=') > -1) {
+          var cleanUrl = window.location.pathname + 
+                         window.location.search.replace(/[?&]v=[^&]*/g, '').replace(/^&/, '?') + 
+                         window.location.hash;
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      })();
+    </script>
+    <!-- ===================================================== -->
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

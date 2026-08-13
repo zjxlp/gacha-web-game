@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS `app_user` (
+    `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT '用户唯一ID',
+    `username` VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
+    `nickname` VARCHAR(50) COMMENT '昵称',
+    `password_hash` VARCHAR(255) NOT NULL COMMENT '密码哈希(bcrypt/argon2等)',
+    `email` VARCHAR(100) UNIQUE COMMENT '电子邮箱',
+    `phone` VARCHAR(20) UNIQUE COMMENT '手机号',
+    `avatar_url` VARCHAR(255) COMMENT '头像URL',
+    `gold` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '金币数量',
+    `gems` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '钻石数量',
+    `status` TINYINT NOT NULL DEFAULT 1 COMMENT '状态: 0-禁用, 1-正常, 2-未激活',
+    `last_login_time` DATETIME COMMENT '最后登录时间',
+    `last_login_ip` VARCHAR(45) COMMENT '最后登录IP(支持IPv6)',
+    `created_time` DATETIME NOT NULL COMMENT '创建时间',
+    `updated_time` DATETIME NOT NULL COMMENT '更新时间',
+    `deleted_time` DATETIME COMMENT '软删除时间(NULL表示未删除)',
+    INDEX `idx_username` (`username`),
+    INDEX `idx_status` (`status`),
+    INDEX `idx_deleted_time` (`deleted_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

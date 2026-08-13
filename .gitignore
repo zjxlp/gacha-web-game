@@ -1,0 +1,51 @@
+# Java
+target/
+*.class
+*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.log
+
+# Node
+node_modules/
+dist/
+
+# 环境配置
+# 环境配置（补充到已有内容）
+.env
+**/application.yml
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 图片资源
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.svg
+*.webp
+*.ico
+
+# 视频资源
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.flv
+
+# 音频
+*.mp3
+*.wav
+*.ogg
+
+# 静态资源目录
+**/static/**
+**/assets/images/**
+**/public/**

@@ -97,18 +97,6 @@ services:
       - gacha-net
     restart: unless-stopped
 
-  ai-service:
-    build: ./backend/ai-service
-    depends_on:
-      - eureka-server
-    ports:
-      - "8084:8084"
-    env_file:
-      - ./backend/ai-service/.env
-    networks:
-      - gacha-net
-    restart: unless-stopped
-
   # ==================== Python 服务 ====================
   fast-service:
     build: ./fast-service

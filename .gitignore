@@ -49,3 +49,13 @@ Thumbs.db
 **/static/**
 **/assets/images/**
 **/public/**
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 本地说明文档
+PORTS.md

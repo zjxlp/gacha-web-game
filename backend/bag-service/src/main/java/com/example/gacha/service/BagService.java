@@ -94,57 +94,57 @@ public class BagService {
         return result;
     }
 
-    public UserBag addItem(Long userId, Long itemId, int quantity) {
-        UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
-        UserBag userBag;
-        if (existingItems != null) {
-            userBag = existingItems;
-            userBag.setQuantity(userBag.getQuantity() + quantity);
-        } else {
-            userBag = new UserBag();
-            userBag.setUserId(userId);
-            userBag.setItemId(itemId);
-            userBag.setQuantity(quantity);
-            userBag.setIsBound(0);
-            userBag.setObtainedTime(LocalDateTime.now());
-        }
-        userBagMapper.insert(userBag);
-        return userBag;
-    }
+    // public UserBag addItem(Long userId, Long itemId, int quantity) {
+    //     UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
+    //     UserBag userBag;
+    //     if (existingItems != null) {
+    //         userBag = existingItems;
+    //         userBag.setQuantity(userBag.getQuantity() + quantity);
+    //     } else {
+    //         userBag = new UserBag();
+    //         userBag.setUserId(userId);
+    //         userBag.setItemId(itemId);
+    //         userBag.setQuantity(quantity);
+    //         userBag.setIsBound(0);
+    //         userBag.setObtainedTime(LocalDateTime.now());
+    //     }
+    //     userBagMapper.insert(userBag);
+    //     return userBag;
+    // }
 
-    public UserBag removeItem(Long userId, Long itemId, int quantity) {
-        UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
+    // public UserBag removeItem(Long userId, Long itemId, int quantity) {
+    //     UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
         
-        if (existingItems == null) {
-            return null;
-        }
+    //     if (existingItems == null) {
+    //         return null;
+    //     }
         
-        UserBag userBag = existingItems;
-        if (userBag.getQuantity() < quantity) {
-            return null;
-        }
+    //     UserBag userBag = existingItems;
+    //     if (userBag.getQuantity() < quantity) {
+    //         return null;
+    //     }
         
-        userBag.setQuantity(userBag.getQuantity() - quantity);
+    //     userBag.setQuantity(userBag.getQuantity() - quantity);
         
-        if (userBag.getQuantity() <= 0) {
-            userBagMapper.delete(userId);
-            return null;
-        }
-        userBagMapper.updateQuantity(userId, itemId, userBag.getQuantity());
-        return userBag;
-    }
+    //     if (userBag.getQuantity() <= 0) {
+    //         userBagMapper.delete(userId);
+    //         return null;
+    //     }
+    //     userBagMapper.updateQuantity(userId, itemId, userBag.getQuantity());
+    //     return userBag;
+    // }
 
-    public boolean useItem(Long userId, Long itemId, int quantity) {
-        UserBag result = removeItem(userId, itemId, quantity);
-        return result != null || getItemQuantity(userId, itemId) >= 0;
-    }
+    // public boolean useItem(Long userId, Long itemId, int quantity) {
+    //     UserBag result = removeItem(userId, itemId, quantity);
+    //     return result != null || getItemQuantity(userId, itemId) >= 0;
+    // }
 
-    @Transactional(readOnly = true)
-    public int getItemQuantity(Long userId, Long itemId) {
-        UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
-        if (existingItems == null) {
-            return 0;
-        }
-        return existingItems.getQuantity();
-    }
+    // @Transactional(readOnly = true)
+    // public int getItemQuantity(Long userId, Long itemId) {
+    //     UserBag existingItems = userBagMapper.findByUserIdAndItemId(userId, itemId);
+    //     if (existingItems == null) {
+    //         return 0;
+    //     }
+    //     return existingItems.getQuantity();
+    // }
 }

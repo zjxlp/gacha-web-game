@@ -1,0 +1,143 @@
+version: '3.8'
+
+services:
+  # ==================== 中间件 ====================
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: auth_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  # ==================== Java 微服务 ====================
+  eureka-server:
+    build: ./backend/eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  gateway:
+    build: ./backend/gateway
+    depends_on:
+      - eureka-server
+    ports:
+      - "8080:8080"
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  auth-service:
+    build: ./backend/auth-service
+    depends_on:
+      - mysql
+      - redis
+      - eureka-server
+    ports:
+      - "8081:8081"
+    environment:
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  bag-service:
+    build: ./backend/bag-service
+    depends_on:
+      - mysql
+      - redis
+      - rabbitmq
+      - eureka-server
+    ports:
+      - "8082:8082"
+    environment:
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  system-service:
+    build: ./backend/system-service
+    depends_on:
+      - eureka-server
+    ports:
+      - "8083:8083"
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  ai-service:
+    build: ./backend/ai-service
+    depends_on:
+      - eureka-server
+    ports:
+      - "8084:8084"
+    env_file:
+      - ./backend/ai-service/.env
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  # ==================== Python 服务 ====================
+  fast-service:
+    build: ./fast-service
+    ports:
+      - "8085:8085"
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+  # ==================== Nginx ====================
+  nginx:
+    image: nginx:alpine
+    depends_on:
+      - gateway
+      - bag-service
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./frontend/dist:/usr/share/nginx/html
+    networks:
+      - gacha-net
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+
+networks:
+  gacha-net:
+    driver: bridge

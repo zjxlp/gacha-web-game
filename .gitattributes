@@ -1,0 +1,26 @@
+# Docker
+*.dockerfile text eol=lf
+Dockerfile* text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+
+# Makefile / YAML
+Makefile text eol=lf
+*.yml text eol=lf
+
+# Python
+*.py text eol=lf
+*.env text eol=lf
+
+# JavaScript / TypeScript / HTML / CSS
+*.js text eol=lf
+*.ts text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+
+# Java
+*.java text eol=lf
+*.xml text eol=lf
+*.properties text eol=lf

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.http.ResponseEntity;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 import com.example.gacha.annotation.Idempotent;
 import com.example.gacha.domain.dto.GoldShopItemDTO;
@@ -40,12 +41,32 @@ public class GoldShopController {
     public ResponseEntity<Map<String, Object>> buyItem(
         @RequestBody BuyDTO buyDTO,
         @RequestAttribute("userId") String userId) {
-        
-        int success = goldShopService.purchase(buyDTO, userId);
-        if (success==0) {
-            return ResponseEntity.ok(Map.of("success", true, "message", "购买成功"));
-        } else {
-            return ResponseEntity.ok(Map.of("defeat", true, "message", "购买失败"));
+
+        Map<String, Object> purchaseResult = goldShopService.purchase(buyDTO, userId);
+        int code = purchaseResult.get("code") != null ? ((Number) purchaseResult.get("code")).intValue() : -1;
+
+        if (code == 0) {
+            // 成功：全量返回扩展字段（gold_balance / bag_quantity / item_name），前端直接消费
+            return ResponseEntity.ok(purchaseResult);
         }
+
+        // 失败：统一 defeat=true + 对应 message（跟前端 goldShopContent.ts BuyResult.defeat 对齐）
+        Map<String, Object> failResp = new HashMap<>(purchaseResult);
+        failResp.put("defeat", true);
+        failResp.putIfAbsent("success", false);
+        // 把 code=1/2/3/4/5 映射成更友好的 message
+        String msg = (String) failResp.get("message");
+        if (msg == null || msg.isBlank()) {
+            switch (code) {
+                case 1: msg = "商品不存在或已下架"; break;
+                case 2: msg = "系统繁忙，请稍后再试"; break;
+                case 3: msg = "手慢啦，库存不足"; break;
+                case 4: msg = "系统繁忙（消息队列异常）"; break;
+                case 5: msg = "金币不足哦～"; break;
+                default: msg = "购买失败"; break;
+            }
+            failResp.put("message", msg);
+        }
+        return ResponseEntity.ok(failResp);
     }
 }

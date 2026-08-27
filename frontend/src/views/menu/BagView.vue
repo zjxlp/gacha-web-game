@@ -41,8 +41,7 @@ onMounted(async () => {
     if (items.value.length > 0) {
       selectedItem.value = items.value[0]
     }
-  } catch (error) {
-    console.error('获取背包数据失败:', error)
+  } catch {
     // 设置空物品为选中项
     selectedItem.value = items.value[0]
   }
@@ -72,7 +71,6 @@ function selectItem(item: typeof items.value[0]) {
 
 // 使用物品
 function useItem() {
-  console.log('使用物品:', selectedItem.value.name)
 }
 
 // 获取稀有度颜色

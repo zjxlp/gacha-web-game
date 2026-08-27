@@ -10,6 +10,8 @@ import com.example.gacha.mapper.UserBagMapper;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.data.redis.core.RedisTemplate;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,12 +24,14 @@ public class BagService {
     private final ItemDefMapper itemDefMapper;
     private final RedisTemplate<String, Object> redisTemplate;
     private final RabbitTemplate rabbitTemplate;
+    private final ObjectMapper objectMapper;
 
-    public BagService(UserBagMapper userBagMapper, ItemDefMapper itemDefMapper, RedisTemplate<String, Object> redisTemplate, RabbitTemplate rabbitTemplate) {
+    public BagService(UserBagMapper userBagMapper, ItemDefMapper itemDefMapper, RedisTemplate<String, Object> redisTemplate, RabbitTemplate rabbitTemplate, ObjectMapper objectMapper) {
         this.userBagMapper = userBagMapper;
         this.itemDefMapper = itemDefMapper;
         this.redisTemplate = redisTemplate;
         this.rabbitTemplate = rabbitTemplate;
+        this.objectMapper = objectMapper;
     }
 
     private String getBagKey(Long userId) {
@@ -44,10 +48,25 @@ public class BagService {
         String bagKey = getBagKey(userId);
 
         //先从缓存当中读取
-        @SuppressWarnings("unchecked")
-        List<BagItemDTO> cached = (List<BagItemDTO>)redisTemplate.opsForValue().get(bagKey);
+        // CacheMessageConsumer 存的是 JSON 字符串（StringRedisSerializer），不是 List 对象
+        // 所以读出来是 String，需要手动 ObjectMapper.readValue 反序列化成 List<BagItemDTO>
+        List<BagItemDTO> cached = null;
+        Object raw = redisTemplate.opsForValue().get(bagKey);
+        if (raw != null) {
+            try {
+                if (raw instanceof String) {
+                    cached = objectMapper.readValue((String) raw, new TypeReference<List<BagItemDTO>>() {});
+                } else if (raw instanceof List) {
+                    @SuppressWarnings("unchecked")
+                    List<BagItemDTO> direct = (List<BagItemDTO>) raw;
+                    cached = direct;
+                }
+            } catch (Exception e) {
+                // JSON 反序列化失败 → 视为缓存未命中，走 MySQL 降级
+                cached = null;
+            }
+        }
         if (cached != null) {
-            System.out.println("从缓存当中读取背包数据：" + cached);
             return cached;
         }
         
@@ -55,9 +74,6 @@ public class BagService {
         List<UserBag> userBags = userBagMapper.findByUserId(userId);
         //将userBag转换为BagItemDTO，result用来缓存返回前端的数据
         List<BagItemDTO> result = new ArrayList<>();
-        //
-        //DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        System.out.println("查询背包数据：" + userBags);
         for (UserBag ub : userBags) {
             BagItemDTO dto = new BagItemDTO();
             ItemDef itemDef = itemDefMapper.findById(ub.getItemId());
@@ -86,8 +102,7 @@ public class BagService {
         try{
             rabbitTemplate.convertAndSend("bag-cache-exchange", "bag.cache.set",
                 new CacheMessage(bagKey, result, 3600));            
-        } catch (Exception e) {
-            System.out.println("写入缓存失败：" + e.getMessage());
+        } catch (Exception ignored) {
         }
     }
         

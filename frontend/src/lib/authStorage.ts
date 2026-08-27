@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { authStore, setUserId, setLoginStatus } from '@/stores/authStore'
+import { authStore, setUserId, setLoginStatus, refreshAsset } from '@/stores/authStore'
 import router from '@/router'
 
 export interface PlayerData {
@@ -17,21 +17,6 @@ export interface StoredUser {
 const STORAGE_TOKEN = 'gacha_jwt_token'
 const STORAGE_CURRENT = 'gacha_current_user'
 
-//JWT token解析函数
-function parseJwt(token: string): any {
-  try {
-    const base64Url = token.split('.')[1]
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-    const jsonPayload = decodeURIComponent(
-      atob(base64).split('').map(c => 
-        '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-      ).join('')
-    )
-    return JSON.parse(jsonPayload)
-  } catch {
-    return {}
-  }
-}
 
 export function hasValidSession(): boolean {
   return !!localStorage.getItem(STORAGE_TOKEN)
@@ -67,9 +52,8 @@ export async function register(username: string, password: string): Promise<true
     localStorage.setItem(STORAGE_CURRENT, data.userId.toString())
     
     return true
-  } catch (error) {
-    console.error('注册失败:', error)
-    throw error
+  } catch {
+    throw new Error('注册失败，请稍后重试')
   }
 }
 
@@ -79,7 +63,6 @@ export async function login(username: string, password: string): Promise<true | 
       username,
       password,
     })
-    console.log(response.data)
     if (response.data.status === 'PasswordError') {
       return 'bad_password'
     }else if (response.data.status === 'NoUser') {
@@ -91,27 +74,30 @@ export async function login(username: string, password: string): Promise<true | 
     const data = response.data
     localStorage.setItem(STORAGE_TOKEN, data.token)
     localStorage.setItem(STORAGE_CURRENT, data.userId.toString())
-    
-    // 从 token 中解析 gold 和 gems
-    const payload = parseJwt(data.token)
-    localStorage.setItem('gold', (payload.gold || 0).toString())
-    localStorage.setItem('gems', (payload.gems || 0).toString())
-    setUserId(data.userId, payload.gold || 0, payload.gems || 0)
-    
+
+    // 方案 A：JWT 只做身份（userId），金/钻立刻调后端接口查真余额
+    // → 不再靠 parseJwt(data.token).gold/gems（那是登录那一刻的旧快照，永远不变）
+    setUserId(data.userId, 0, 0) // 先占位 userId，下面 refreshAsset 异步填真实值
+    refreshAsset().catch(() => {})
+    localStorage.setItem('gold', '0')
+    localStorage.setItem('gems', '0')
+
     return true
-  } catch (error) {
-    console.error('登录失败:', error)
-    throw error
+  } catch {
+    throw new Error('登录失败，请稍后重试')
   }
 }
 
 export function startGame() {
   if(authStore.userId !== null) {
+    refreshAsset().catch(() => {}) // 进入游戏页立刻刷新真余额（兜底）
     return router.push(`/game`)
   }else{
     const tempId = localStorage.getItem(STORAGE_CURRENT)
     if (tempId !== null) {
-      setUserId(Number(tempId), Number(localStorage.getItem('gold') || '0'), Number(localStorage.getItem('gems') || '0'))
+      // 方案 A：不从 localStorage.gold/gems 读（那是历史缓存），占位 userId 后立刻调后端接口查
+      setUserId(Number(tempId), 0, 0)
+      refreshAsset().catch(() => {})
       return router.push(`/game`)
     }else{
       return setLoginStatus(false)
@@ -119,7 +105,6 @@ export function startGame() {
   }
 }
 
-export function saveUserPatch(username: string, patch: Partial<Pick<StoredUser, 'playerData'>>): void {
-  // 预留：未来可以调用后端 API 保存用户数据
-  console.log('saveUserPatch:', username, patch)
-}
+// export function saveUserPatch(username: string, patch: Partial<Pick<StoredUser, 'playerData'>>): void {
+//   // 预留：未来可以调用后端 API 保存用户数据
+// }

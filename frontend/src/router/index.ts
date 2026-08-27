@@ -79,14 +79,14 @@ const router = createRouter({
   ],
 })
 
-import { authStore, setUserId } from '@/stores/authStore'
+import { authStore, setUserId, refreshAsset } from '@/stores/authStore'
 
 function parseJwt(token: string): any {
   try {
     const base64Url = token.split('.')[1]
     const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
     const jsonPayload = decodeURIComponent(
-      atob(base64).split('').map(c => 
+      atob(base64).split('').map(c =>
         '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
       ).join('')
     )
@@ -97,14 +97,24 @@ function parseJwt(token: string): any {
 }
 
 // 路由守卫
-// 检查登录状态并重定向，重新读取本地token用户信息
-router.beforeEach((to, _from, next) => {
+// 检查登录状态并重定向，JWT 只用来取 userId（身份），gold/gems 改为调 refreshAsset() 从后端查真余额
+// → 解决：JWT payload 的 gold/gems 是登录那一刻的旧快照，之前每次切路由都被 setUserId 盖回旧值
+router.beforeEach(async (to, _from, next) => {
   const token = localStorage.getItem('gacha_jwt_token')
-  
+
   if (token) {
     const payload = parseJwt(token)
     if (payload && payload.userId) {
-      setUserId(Number(payload.userId), Number(payload.gold), Number(payload.gems))
+      // JWT 只存 userId（金/钻不再从 payload 读，防止旧快照覆盖真余额）
+      if (typeof authStore.userId !== 'number' || authStore.userId !== Number(payload.userId)) {
+        setUserId(Number(payload.userId), 0, 0) // 先占位 userId，真金/钻下面 refreshAsset 填
+      }
+      // 核心：只要是进入游戏页路由，调后端接口拿真余额（gold/gems）写 authStore
+      // JWT 签发后不会变，不从 payload.gold/gems 读了
+      if (to.path.startsWith('/game') || to.name === 'game' || to.name === 'loading') {
+        // 不阻塞 next()，后台异步刷新（接口慢也不卡页面），authStore 响应式更新顶栏立刻刷新
+        refreshAsset().catch(() => {})
+      }
       if (to.name === 'loading') {
         next('/game')
         return
@@ -113,7 +123,7 @@ router.beforeEach((to, _from, next) => {
       return
     }
   }
-  
+
   // 未登录用户
   if (to.meta.requiresAuth && !authStore.loginStatus) {
     next('/loading')  // 跳转到 loading（不是 login）

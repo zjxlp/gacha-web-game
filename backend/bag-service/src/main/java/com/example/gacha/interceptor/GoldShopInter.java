@@ -22,14 +22,6 @@ public class GoldShopInter implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         
-        System.out.println("=== 收到请求 ===");
-        java.util.Enumeration<String> headerNames = request.getHeaderNames();
-        while (headerNames.hasMoreElements()) {
-            String name = headerNames.nextElement();
-            System.out.println(name + ": " + request.getHeader(name));
-        }
-        System.out.println("================");
-        
         // 1. 从 Header 获取 token
         String authHeader = request.getHeader("Authorization");
         
@@ -58,15 +50,9 @@ public class GoldShopInter implements HandlerInterceptor {
             
             return true;  // 放行
         } catch (Exception e) {
-            System.out.println("=== Token 解析失败 ===");
-            System.out.println("错误类型: " + e.getClass().getName());
-            System.out.println("错误信息: " + e.getMessage());
-            e.printStackTrace();
-            System.out.println("====================");
-    
         response.setStatus(401);
         response.setContentType("text/plain;charset=UTF-8"); 
-        response.getWriter().write("token无效或已过期: " + e.getMessage());
+        response.getWriter().write("token无效或已过期");
         return false;
         }
     }

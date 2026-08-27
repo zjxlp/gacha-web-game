@@ -1,67 +1,38 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
-
 import { authStore } from '@/stores/authStore'
 import type { ShopItem } from '@/types/goldShop'
-import { buyItem, type BuyResult } from '@/lib/goldShopContent'
+import GoldProductCard from './gold/GoldProductCard.vue'
+import GoldSearchResult from './gold/GoldSearchResult.vue'
+import GoldProductDetail from './gold/GoldProductDetail.vue'
 
+type Page = 'list' | 'search' | 'detail'
 
+const currentPage = ref<Page>('list')
 const items = ref<ShopItem[]>([])
+const searchInput = ref('')
 
-// 弹窗状态
-const showModal = ref(false)
-const modalType = ref<'success' | 'error'>('success')
-const modalMessage = ref('')
+// 搜索结果
+const searchKeyword = ref('')
+const searchResults = ref<ShopItem[]>([])
 
-function closeModal() {
-  showModal.value = false
-}
+// 详情页当前商品
+const currentItem = ref<ShopItem | null>(null)
 
-async function handleBuy(itemId: number, price: number) {
-  const result: BuyResult = await buyItem(itemId, price)
-  modalMessage.value = result.message
-  modalType.value = result.success ? 'success' : 'error'
-  showModal.value = true
-}
-
-
-onMounted(async () => {
-  try {
-    console.log('获取金币商店物品')
-    const goldItems = await axios.get('/api/bag/gold/shop/get')
-    console.log(goldItems.data)
-    items.value = goldItems.data
-  } catch (error) {
-    console.log(error)
-  }
-})
-
-const message = ref('')
+// ============ 倒计时 ============
 const countdown = ref({ hour: '00', min: '00', sec: '00' })
 let timer: ReturnType<typeof setInterval> | null = null
-// 活动结束时间（固定写死，或从接口获取）
 const END_TIME = new Date('2026-08-30 23:59:59').getTime()
-
 let remainingSeconds = 0
 
-// 从服务器获取时间
 async function syncServerTime() {
   const start = Date.now()
   const { data } = await axios.get('/api/system/time')
   const end = Date.now()
-  console.log(data)
-  
-  // 校正网络延迟
   const serverTime = data + (end - start) / 2
-  
-  // 计算剩余秒数
   remainingSeconds = Math.floor((END_TIME - serverTime) / 1000)
-  
-  // 更新显示
   updateCountdown()
-  
-  // 开始每秒自减
   startTimer()
 }
 
@@ -88,7 +59,13 @@ function startTimer() {
   }, 1000)
 }
 
-onMounted(() => {
+// ============ 商品 ============
+onMounted(async () => {
+  try {
+    const goldItems = await axios.get('/api/bag/gold/shop/get')
+    items.value = goldItems.data
+  } catch {
+  }
   syncServerTime()
 })
 
@@ -96,110 +73,125 @@ onUnmounted(() => {
   if (timer) clearInterval(timer)
 })
 
+// ============ 搜索 ============
+function doSearch() {
+  const kw = searchInput.value.trim()
+  if (!kw) return
+  searchKeyword.value = kw
+  searchResults.value = items.value.filter(
+    (it) =>
+      it.name.toLowerCase().includes(kw.toLowerCase()) ||
+      it.description.toLowerCase().includes(kw.toLowerCase())
+  )
+  currentPage.value = 'search'
+}
+
+function goList() {
+  currentPage.value = 'list'
+}
+
+// ============ 详情 ============
+function openItemDetail(item: ShopItem) {
+  currentItem.value = item
+  currentPage.value = 'detail'
+}
+
+// 从详情页返回
+function backFromDetail() {
+  currentItem.value = null
+  currentPage.value = 'list'
+}
 </script>
 
 <template>
   <div class="seckill-page">
-    <header class="seckill-header">
-      <div class="container">
-        <div class="header-content">
-          <h1 class="header-title">
-            <span class="title-icon">⚡</span>
-            限时秒杀
-          </h1>
-          <div class="header-currency">
-            <div class="currency-item">
-              <span class="currency-icon">💰</span>
-              <span class="currency-value">{{ authStore.gold }}</span>
-            </div>
-            <div class="currency-item">
-              <span class="currency-icon">💎</span>
-              <span class="currency-value">{{ authStore.gems }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
+    <!-- ================= 页面：商品列表 ================= -->
+    <template v-if="currentPage === 'list'">
+      <header class="seckill-header">
+        <div class="container">
+          <div class="header-content">
+            <h1 class="header-title">
+              <span class="title-icon">⚡</span>
+              限时秒杀
+            </h1>
 
-    <section class="seckill-banner">
-      <div class="container">
-        <div class="banner-content">
-          <div class="banner-info">
-            <h2 class="banner-title">今日限时秒杀</h2>
-            <p class="banner-subtitle">限量好物，抢完即止</p>
-          </div>
-          <div class="banner-countdown">
-            <span class="countdown-label">距本场结束：</span>
-            <div class="countdown-box">
-              <div class="count-item">{{ countdown.hour }}</div>
-              <span class="count-separator">:</span>
-              <div class="count-item">{{ countdown.min }}</div>
-              <span class="count-separator">:</span>
-              <div class="count-item">{{ countdown.sec }}</div>
+            <!-- 搜索栏 -->
+            <div class="search-bar">
+              <input
+                v-model="searchInput"
+                class="search-input"
+                type="text"
+                placeholder="搜索商品，按回车搜索"
+                @keyup.enter="doSearch"
+              />
+              <button class="search-btn" @click="doSearch">🔍</button>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <main class="seckill-main">
-      <div class="container">
-        <div v-if="message" class="message">{{ message }}</div>
-
-        <div class="products-grid">
-          <div 
-            v-for="item in items" 
-            :key="item.itemId" 
-            class="product-card"
-          >
-            <div class="product-image">
-              <!-- <span class="product-icon">{{ item.icon }}</span> -->
-                <img :src="`/static/items/${item.icon}`" class="product-icon" />
-            </div>
-            <div class="product-info">
-              <span class="product-tag">限时秒杀</span>
-              <h3 class="product-name">{{ item.name }}</h3>
-              <p class="product-desc">{{ item.description }}</p>
-              <div class="product-price">
-                <span class="seckill-price">¥{{ item.price }}</span>
-                <span class="original-price">¥{{ item.originalPrice }}</span>
+            <div class="header-currency">
+              <div class="currency-item">
+                <span class="currency-icon">💰</span>
+                <span class="currency-value">{{ authStore.gold }}</span>
               </div>
-              <div class="product-footer">
-                <span class="product-progress">已抢{{ Math.round(item.sold / item.total * 100) }}%</span>
-                <button 
-                  class="buy-btn" 
-                  :disabled="authStore.gold < item.price"
-                  @click="handleBuy(item.itemId, item.price)"
-                >
-                  立即抢购
-                </button>
+              <div class="currency-item">
+                <span class="currency-icon">💎</span>
+                <span class="currency-value">{{ authStore.gems }}</span>
               </div>
             </div>
           </div>
         </div>
+      </header>
 
-        <!-- <div class="load-more">
-          <button class="load-btn">加载更多商品</button>
-        </div> -->
-      </div>
-    </main>
+      <section class="seckill-banner">
+        <div class="container">
+          <div class="banner-content">
+            <div class="banner-info">
+              <h2 class="banner-title">今日限时秒杀</h2>
+              <p class="banner-subtitle">限量好物，抢完即止</p>
+            </div>
+            <div class="banner-countdown">
+              <span class="countdown-label">距本场结束：</span>
+              <div class="countdown-box">
+                <div class="count-item">{{ countdown.hour }}</div>
+                <span class="count-separator">:</span>
+                <div class="count-item">{{ countdown.min }}</div>
+                <span class="count-separator">:</span>
+                <div class="count-item">{{ countdown.sec }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <!-- 弹窗组件 -->
-    <div v-if="showModal" class="modal-overlay">
-      <div class="modal-dialog" @click.stop>
-        <div class="modal-header">
-          <span class="modal-icon">{{ modalType === 'success' ? '✅' : '❌' }}</span>
-          <span class="modal-title">{{ modalType === 'success' ? '购买成功' : '购买失败' }}</span>
-          <button class="modal-close" @click="closeModal">✕</button>
+      <main class="seckill-main">
+        <div class="container">
+          <div class="products-grid">
+            <GoldProductCard
+              v-for="item in items"
+              :key="item.itemId"
+              :item="item"
+              @click="openItemDetail(item)"
+            />
+          </div>
         </div>
-        <div class="modal-body">
-          <p class="modal-message">{{ modalMessage }}</p>
-        </div>
-        <div class="modal-footer">
-          <button class="modal-btn" @click="closeModal">确定</button>
-        </div>
-      </div>
-    </div>
+      </main>
+    </template>
+
+    <!-- ================= 页面：搜索结果 ================= -->
+    <GoldSearchResult
+      v-else-if="currentPage === 'search'"
+      :keyword="searchKeyword"
+      :results="searchResults"
+      @back="goList"
+      @open-item="openItemDetail"
+    />
+
+    <!-- ================= 页面：商品详情 ================= -->
+    <GoldProductDetail
+      v-else-if="currentPage === 'detail' && currentItem"
+      :item="currentItem"
+      @back="backFromDetail"
+      @bought="backFromDetail"
+    />
   </div>
 </template>
 
@@ -207,6 +199,7 @@ onUnmounted(() => {
 .seckill-page {
   min-height: 100vh;
   background: #ffffff;
+  width: 100%;
 }
 
 .container {
@@ -215,6 +208,7 @@ onUnmounted(() => {
   padding: 0 20px;
 }
 
+/* ====== Header + 搜索栏 ====== */
 .seckill-header {
   background: white;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
@@ -227,7 +221,9 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   padding: 16px 0;
+  flex-wrap: wrap;
 }
 
 .header-title {
@@ -237,15 +233,62 @@ onUnmounted(() => {
   font-size: 20px;
   font-weight: bold;
   color: #ff3c38;
+  margin: 0;
+  flex-shrink: 0;
 }
 
 .title-icon {
   font-size: 24px;
 }
 
+.search-bar {
+  flex: 1;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  background: #f5f5f5;
+  border-radius: 24px;
+  padding: 4px 4px 4px 16px;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+}
+
+.search-bar:focus-within {
+  background: #fff;
+  border-color: #ff3c38;
+}
+
+.search-input {
+  flex: 1;
+  height: 36px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 14px;
+  color: #333;
+}
+
+.search-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #ff4340, #ff7a45);
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.search-btn:hover {
+  opacity: 0.9;
+  transform: scale(1.05);
+}
+
 .header-currency {
   display: flex;
   gap: 16px;
+  flex-shrink: 0;
 }
 
 .currency-item {
@@ -267,6 +310,7 @@ onUnmounted(() => {
   color: #ff3c38;
 }
 
+/* ====== Banner ====== */
 .seckill-banner {
   background: linear-gradient(135deg, #ff4340, #ff7a45);
   padding: 24px 0;
@@ -336,18 +380,9 @@ onUnmounted(() => {
   font-weight: bold;
 }
 
+/* ====== 商品列表 ====== */
 .seckill-main {
   padding: 30px 0;
-}
-
-.message {
-  text-align: center;
-  padding: 12px;
-  margin-bottom: 20px;
-  border-radius: 8px;
-  background: rgba(255, 60, 56, 0.1);
-  color: #ff3c38;
-  font-size: 14px;
 }
 
 .products-grid {
@@ -366,231 +401,5 @@ onUnmounted(() => {
   .products-grid {
     grid-template-columns: repeat(4, 1fr);
   }
-}
-
-.product-card {
-  background: white;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s ease;
-}
-
-.product-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-}
-
-.product-image {
-  width: 100%;
-  height: 180px;
-  background: linear-gradient(135deg, #f5f5f5 0%, #eeeeee 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.product-icon {
-  width: 100%;
-  height: 100%;
-  object-fit: fill;  /* 拉伸填满，可能变形 */
-}
-
-.product-card:hover .product-icon {
-  transform: scale(1.1);
-}
-
-.product-info {
-  padding: 16px;
-}
-
-.product-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  background: rgba(255, 60, 56, 0.1);
-  color: #ff3c38;
-  font-size: 12px;
-  border-radius: 4px;
-  margin-bottom: 8px;
-}
-
-.product-name {
-  font-size: 16px;
-  font-weight: 500;
-  margin: 0 0 4px;
-  color: #121212;
-}
-
-.product-desc {
-  font-size: 13px;
-  color: #999;
-  margin: 0 0 12px;
-}
-
-.product-price {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.seckill-price {
-  font-size: 20px;
-  font-weight: bold;
-  color: #ff3c38;
-}
-
-.original-price {
-  font-size: 13px;
-  color: #bbb;
-  text-decoration: line-through;
-}
-
-.product-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-}
-
-.product-progress {
-  font-size: 12px;
-  color: #666;
-}
-
-.buy-btn {
-  padding: 8px 20px;
-  background: linear-gradient(135deg, #ff4340, #ff7a45);
-  border: none;
-  border-radius: 20px;
-  color: white;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.buy-btn:hover:not(:disabled) {
-  opacity: 0.9;
-  transform: scale(1.05);
-}
-
-.buy-btn:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
-/* .load-more {
-  text-align: center;
-  margin-top: 30px;
-}
-
-.load-btn {
-  padding: 12px 40px;
-  border: 1px solid #ddd;
-  border-radius: 30px;
-  background: white;
-  color: #666;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.load-btn:hover {
-  border-color: #ff3c38;
-  color: #ff3c38;
-} */
-
-/* 弹窗样式 */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-}
-
-.modal-dialog {
-  background: white;
-  border-radius: 12px;
-  width: 320px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid #f0f0f0;
-  position: relative;
-}
-
-.modal-icon {
-  font-size: 24px;
-  margin-right: 10px;
-}
-
-.modal-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-}
-
-.modal-close {
-  position: absolute;
-  right: 16px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  font-size: 18px;
-  color: #999;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.modal-close:hover {
-  background: #f5f5f5;
-  color: #666;
-}
-
-.modal-body {
-  padding: 24px 20px;
-  text-align: center;
-}
-
-.modal-message {
-  font-size: 15px;
-  color: #666;
-  margin: 0;
-}
-
-.modal-footer {
-  padding: 12px 20px 20px;
-  text-align: center;
-}
-
-.modal-btn {
-  padding: 8px 32px;
-  background: linear-gradient(135deg, #ff4340, #ff7a45);
-  border: none;
-  border-radius: 20px;
-  color: white;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.modal-btn:hover {
-  opacity: 0.9;
-  transform: scale(1.05);
 }
 </style>

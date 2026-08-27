@@ -28,7 +28,6 @@ const selectedCharacterId = ref<number | null>(null)
 const sidebarCollapsed = ref(false)
 
 const selectedCharacter = computed(() => {
-  console.log(characters.value.find(c => c.characterId === selectedCharacterId.value) || characters.value[0])
   return characters.value.find(c => c.characterId === selectedCharacterId.value) || characters.value[0]
 })
 
@@ -39,7 +38,8 @@ function selectCharacter(character: CharacterItem) {
 
 // 切换人物暂未完成，后续完成
 function onCharacterChange(character: CharacterItem) {
-  console.log('切换人物:', character.name)
+  console.log('切换人物:', character)
+  // 这里可以添加切换人物的逻辑
 }
 
 function toggleSidebar() {
@@ -77,8 +77,7 @@ onMounted(async () => {
         selectedCharacterId.value = data[0].characterId
       }
     }
-  } catch (error) {
-    console.error('获取角色列表失败:', error)
+  } catch {
   }
 })
 </script>

@@ -4,7 +4,6 @@ import { authStore } from '@/stores/authStore'
 import { startGame } from '@/lib/authStorage'
 
 function LoginStatus() {
-  console.log(authStore.loginStatus)
   return authStore.loginStatus
 }
 
